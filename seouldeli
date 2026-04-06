@@ -1,0 +1,391 @@
+import React, { useState, useEffect } from 'react';
+import { Flame, ShoppingCart, Star, MapPin, Phone, Clock, ChevronRight, Menu, X, Info, Sparkles, Loader2, Bot, Utensils, Heart } from 'lucide-react';
+
+const MENU_ITEMS = [
+  {
+    id: 1,
+    name: 'Mì Cay Hải Sản Seoul',
+    description: 'Tôm sú bóc vỏ, mực khoanh tươi rói cùng nước dùng bí truyền đậm vị biển cả.',
+    price: 59000,
+    image: 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&q=80&w=800',
+    popular: true,
+  },
+  {
+    id: 2,
+    name: 'Mì Cay Bò Mỹ Deli',
+    description: 'Thịt bò Mỹ thái lát mỏng, nấm kim châm và rau củ tươi xanh, nước dùng ngọt thanh.',
+    price: 55000,
+    image: 'https://images.unsplash.com/photo-1552611052-33e04de081de?auto=format&fit=crop&q=80&w=800',
+    popular: true,
+  },
+  {
+    id: 3,
+    name: 'Mì Cay Kim Chi Xúc Xích',
+    description: 'Xúc xích Đức xông khói kết hợp với kim chi muối chua kiểu Seoul chính gốc.',
+    price: 49000,
+    image: 'https://images.unsplash.com/photo-1585032226651-759b368d7246?auto=format&fit=crop&q=80&w=800',
+    popular: false,
+  },
+  {
+    id: 4,
+    name: 'Mì Cay Thập Cẩm Đặc Biệt',
+    description: 'Full topping: Hải sản, bò, cá viên và trứng lòng đào siêu hấp dẫn.',
+    price: 69000,
+    image: 'https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&q=80&w=800',
+    popular: true,
+  },
+  {
+    id: 5,
+    name: 'Mì Cay Gà Cay Phô Mai',
+    description: 'Gà rán giòn rụm phủ lớp sốt cay nồng và lớp phô mai kéo sợi béo ngậy.',
+    price: 55000,
+    image: 'https://images.unsplash.com/photo-1562967914-608f82629710?auto=format&fit=crop&q=80&w=800',
+    popular: false,
+  },
+  {
+    id: 6,
+    name: 'Mì Cay Chả Cá Busan',
+    description: 'Chả cá xiên que đặc trưng của vùng biển Busan, dai ngon đậm đà.',
+    price: 49000,
+    image: 'https://images.unsplash.com/photo-1590593162211-f1f556da0dc0?auto=format&fit=crop&q=80&w=800',
+    popular: false,
+  },
+];
+
+const SPICE_LEVELS = [
+  { level: 0, title: 'Nhập Môn', desc: 'Vị ngọt thanh, không cay.', color: 'bg-teal-500' },
+  { level: 1, title: 'Lăn Tăn', desc: 'Cay nhẹ nhàng như gió xuân.', color: 'bg-yellow-500' },
+  { level: 2, title: 'Nồng Nàn', desc: 'Cảm giác ấm nóng bắt đầu lan tỏa.', color: 'bg-orange-500' },
+  { level: 3, title: 'Thách Thức', desc: 'Cay đủ để bạn phải hít hà.', color: 'bg-red-500' },
+  { level: 4, title: 'Bùng Cháy', desc: 'Sức nóng mãnh liệt của ớt bột Seoul.', color: 'bg-red-600' },
+  { level: 5, title: 'Cuồng Nhiệt', desc: 'Thử thách giới hạn chịu đựng.', color: 'bg-red-700' },
+  { level: 6, title: 'Vô Cực', desc: 'Cảm giác cay tê tái đến tận óc.', color: 'bg-red-800' },
+  { level: 7, title: 'Địa Ngục Seoul', desc: 'Chỉ dành cho những chiến binh thực thụ.', color: 'bg-black text-white border border-red-500' },
+];
+
+export default function App() {
+  const [cart, setCart] = useState([]);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [showToast, setShowToast] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiResult, setAiResult] = useState(null);
+  const [isAiLoading, setIsAiLoading] = useState(false);
+
+  const addToCart = (item, spiceLevel = null) => {
+    setCart([...cart, { ...item, selectedSpiceLevel: spiceLevel, cartId: Date.now() }]);
+    setShowToast(true);
+    setTimeout(() => setShowToast(false), 2000);
+  };
+
+  const formatPrice = (price) => price.toLocaleString('vi-VN') + 'đ';
+
+  const scrollToSection = (id) => {
+    const element = document.getElementById(id);
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth' });
+    }
+    setIsMobileMenuOpen(false);
+  };
+
+  const fetchAiRecommendation = async () => {
+    if (!aiPrompt.trim()) return;
+    setIsAiLoading(true);
+    setAiResult(null);
+
+    const apiKey = ""; // API key is populated automatically
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+    const systemPrompt = `Bạn là nhân viên tư vấn ảo tại nhà hàng "Seoul Deli". 
+    Dựa trên tâm trạng khách hàng, hãy chọn 1 món ăn từ ID 1-6 và 1 cấp độ cay từ 0-7.
+    Thực đơn: ${MENU_ITEMS.map(i => `${i.id}: ${i.name}`).join(', ')}.
+    Trả về JSON: { "dishId": number, "spiceLevel": number, "message": "Lời nhắn ngắn gọn, dí dỏm bằng tiếng Việt" }`;
+
+    const payload = {
+      contents: [{ parts: [{ text: aiPrompt }] }],
+      systemInstruction: { parts: [{ text: systemPrompt }] },
+      generationConfig: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: "OBJECT",
+          properties: {
+            dishId: { type: "INTEGER" },
+            spiceLevel: { type: "INTEGER" },
+            message: { type: "STRING" }
+          },
+          required: ["dishId", "spiceLevel", "message"]
+        }
+      }
+    };
+
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json();
+      const content = JSON.parse(data.candidates[0].content.parts[0].text);
+      setAiResult(content);
+    } catch (error) {
+      setAiResult({ error: "Seoul Deli AI đang bảo trì, vui lòng thử lại sau!" });
+    } finally {
+      setIsAiLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-stone-50 text-stone-900 font-sans selection:bg-red-500 selection:text-white">
+      {/* Toast Notification */}
+      {showToast && (
+        <div className="fixed top-24 right-6 z-[60] bg-green-600 text-white px-6 py-3 rounded-full shadow-2xl flex items-center space-x-3 animate-bounce">
+          <Heart className="w-5 h-5 fill-current" />
+          <span className="font-bold">Đã thêm vào giỏ hàng Seoul Deli!</span>
+        </div>
+      )}
+
+      {/* Navigation */}
+      <nav className="fixed w-full z-50 bg-white/80 backdrop-blur-lg border-b border-stone-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center h-20">
+            <div className="flex items-center cursor-pointer group" onClick={() => window.scrollTo(0, 0)}>
+              <div className="bg-red-600 p-2 rounded-xl group-hover:rotate-12 transition-transform">
+                <Utensils className="w-6 h-6 text-white" />
+              </div>
+              <div className="ml-3 flex flex-col">
+                <span className="text-xl font-black tracking-tighter text-stone-900 uppercase leading-none">Seoul <span className="text-red-600">Deli</span></span>
+                <span className="text-[10px] font-bold tracking-[0.2em] text-stone-400 uppercase">Premium Spicy Noodles</span>
+              </div>
+            </div>
+
+            <div className="hidden md:flex items-center space-x-10">
+              <button onClick={() => scrollToSection('home')} className="text-sm font-bold uppercase tracking-widest text-stone-600 hover:text-red-600 transition-colors">Trang chủ</button>
+              <button onClick={() => scrollToSection('menu')} className="text-sm font-bold uppercase tracking-widest text-stone-600 hover:text-red-600 transition-colors">Thực đơn</button>
+              <button onClick={() => scrollToSection('ai-advisor')} className="flex items-center space-x-2 text-sm font-bold uppercase tracking-widest text-red-600 px-4 py-2 bg-red-50 rounded-full">
+                <Sparkles className="w-4 h-4" />
+                <span>AI Taste Test</span>
+              </button>
+              
+              <div className="relative cursor-pointer bg-stone-100 p-3 rounded-full hover:bg-red-600 hover:text-white transition-all">
+                <ShoppingCart className="w-5 h-5" />
+                {cart.length > 0 && (
+                  <span className="absolute -top-1 -right-1 bg-red-600 text-white text-[10px] font-black w-5 h-5 flex items-center justify-center rounded-full border-2 border-white">
+                    {cart.length}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="md:hidden flex items-center space-x-4">
+              <div className="relative bg-stone-100 p-2 rounded-full">
+                <ShoppingCart className="w-5 h-5" />
+                {cart.length > 0 && <span className="absolute -top-1 -right-1 bg-red-600 text-white text-[8px] px-1 rounded-full">{cart.length}</span>}
+              </div>
+              <button onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} className="text-stone-900"><Menu /></button>
+            </div>
+          </div>
+        </div>
+      </nav>
+
+      {/* Hero Section */}
+      <section id="home" className="relative h-screen flex items-center overflow-hidden">
+        <div className="absolute inset-0 z-0">
+          <div className="absolute inset-0 bg-stone-950/40 z-10"></div>
+          <img 
+            src="https://images.unsplash.com/photo-1547592166-23ac45744acd?auto=format&fit=crop&q=80&w=1920" 
+            alt="Mì Cay Seoul Deli" 
+            className="w-full h-full object-cover scale-105"
+          />
+        </div>
+
+        <div className="relative z-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl text-white">
+            <div className="inline-block bg-red-600 text-white font-black text-xs px-4 py-2 rounded-full mb-6 uppercase tracking-[0.3em]">
+              The Real Korean Spice
+            </div>
+            <h1 className="text-6xl md:text-8xl font-black leading-tight mb-8">
+              Seoul <br />
+              <span className="text-red-600 underline decoration-white underline-offset-8">Deli</span>
+            </h1>
+            <p className="text-lg md:text-xl text-stone-200 mb-10 font-medium leading-relaxed">
+              Khám phá tinh hoa ẩm thực Seoul qua từng sợi mì dai ngon và vị cay đặc trưng tùy chọn theo bản lĩnh của bạn.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-4">
+              <button onClick={() => scrollToSection('menu')} className="bg-white text-stone-950 font-black px-10 py-5 rounded-2xl hover:bg-red-600 hover:text-white transition-all shadow-xl uppercase tracking-widest text-sm">Xem thực đơn</button>
+              <button onClick={() => scrollToSection('ai-advisor')} className="bg-transparent border-2 border-white/30 backdrop-blur-sm text-white font-black px-10 py-5 rounded-2xl hover:bg-white/10 transition-all uppercase tracking-widest text-sm flex items-center justify-center space-x-2">
+                <Sparkles className="w-5 h-5 text-yellow-400" />
+                <span>AI Tư Vấn Khẩu Vị</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        
+        {/* Scroll Indicator */}
+        <div className="absolute bottom-10 left-1/2 -translate-x-1/2 animate-bounce z-20">
+          <div className="w-1 h-12 bg-gradient-to-b from-white/10 to-white rounded-full"></div>
+        </div>
+      </section>
+
+      {/* AI Advisor - Seoul Deli Taste AI */}
+      <section id="ai-advisor" className="py-32 bg-stone-900 text-white relative">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="grid md:grid-cols-2 gap-16 items-center">
+            <div>
+              <div className="bg-red-600 w-16 h-16 rounded-3xl flex items-center justify-center mb-8 shadow-lg shadow-red-600/30">
+                <Bot className="w-8 h-8" />
+              </div>
+              <h2 className="text-4xl md:text-5xl font-black mb-6 uppercase tracking-tighter">AI Tư Vấn <br /><span className="text-red-500">Seoul Deli</span></h2>
+              <p className="text-stone-400 text-lg mb-8 leading-relaxed">
+                Đang cảm thấy mệt mỏi hay tràn đầy năng lượng? Hãy tâm sự với AI của chúng tôi để tìm thấy món mì Seoul Deli hoàn hảo nhất cho hôm nay.
+              </p>
+              <div className="flex items-center space-x-4 text-sm font-bold text-stone-500 uppercase tracking-widest">
+                <div className="flex -space-x-2">
+                  <div className="w-8 h-8 rounded-full bg-red-500 border-2 border-stone-900"></div>
+                  <div className="w-8 h-8 rounded-full bg-yellow-500 border-2 border-stone-900"></div>
+                  <div className="w-8 h-8 rounded-full bg-blue-500 border-2 border-stone-900"></div>
+                </div>
+                <span>1000+ Khách hàng đã thử</span>
+              </div>
+            </div>
+
+            <div className="bg-stone-800 p-8 rounded-[2.5rem] border border-stone-700 shadow-2xl relative">
+              <div className="mb-6">
+                <label className="block text-xs font-black uppercase tracking-widest text-stone-500 mb-4">Tâm trạng của bạn</label>
+                <textarea 
+                  value={aiPrompt}
+                  onChange={(e) => setAiPrompt(e.target.value)}
+                  placeholder="Ví dụ: Đang thèm gì đó thật cay để giải sầu..."
+                  className="w-full bg-stone-900 border border-stone-700 rounded-2xl p-5 text-white placeholder-stone-600 focus:outline-none focus:border-red-500 transition-all h-32"
+                />
+              </div>
+              <button 
+                onClick={fetchAiRecommendation}
+                disabled={isAiLoading || !aiPrompt.trim()}
+                className="w-full bg-red-600 hover:bg-red-700 disabled:bg-stone-700 text-white font-black py-5 rounded-2xl transition-all flex items-center justify-center space-x-3 shadow-lg shadow-red-600/20"
+              >
+                {isAiLoading ? <Loader2 className="animate-spin w-5 h-5" /> : <Sparkles className="w-5 h-5" />}
+                <span>PHÂN TÍCH KHẨU VỊ</span>
+              </button>
+
+              {aiResult && !aiResult.error && (
+                <div className="mt-8 pt-8 border-t border-stone-700 animate-in fade-in slide-in-from-top-4">
+                  <div className="flex items-center space-x-4 mb-4">
+                    <div className="w-16 h-16 rounded-xl overflow-hidden shrink-0">
+                      <img src={MENU_ITEMS.find(i => i.id === aiResult.dishId)?.image} className="w-full h-full object-cover" alt="" />
+                    </div>
+                    <div>
+                      <h4 className="font-black text-white">{MENU_ITEMS.find(i => i.id === aiResult.dishId)?.name}</h4>
+                      <p className="text-xs text-red-500 font-bold uppercase tracking-widest">Cấp độ {aiResult.spiceLevel}</p>
+                    </div>
+                  </div>
+                  <p className="text-stone-400 text-sm italic mb-6">"{aiResult.message}"</p>
+                  <button 
+                    onClick={() => addToCart(MENU_ITEMS.find(i => i.id === aiResult.dishId), aiResult.spiceLevel)}
+                    className="w-full bg-white text-stone-900 font-black py-4 rounded-xl text-sm uppercase"
+                  >
+                    Thêm ngay vào giỏ
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Menu Section */}
+      <section id="menu" className="py-32 bg-stone-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-20">
+            <h2 className="text-4xl md:text-6xl font-black text-stone-900 mb-6 uppercase tracking-tighter italic">Signature <span className="text-red-600">Menu</span></h2>
+            <div className="w-24 h-1.5 bg-red-600 mx-auto rounded-full"></div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
+            {MENU_ITEMS.map((item) => (
+              <div key={item.id} className="bg-white rounded-[2rem] overflow-hidden shadow-sm hover:shadow-2xl transition-all duration-500 border border-stone-100 group">
+                <div className="relative h-72 overflow-hidden">
+                  <img src={item.image} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" alt={item.name} />
+                  {item.popular && (
+                    <div className="absolute top-6 left-6 bg-red-600 text-white font-black text-[10px] px-3 py-1.5 rounded-lg uppercase tracking-widest shadow-lg">
+                      Seoul Favorite
+                    </div>
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-stone-900/60 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
+                </div>
+                <div className="p-8">
+                  <div className="flex justify-between items-start mb-4">
+                    <h3 className="text-xl font-black text-stone-900 uppercase tracking-tight">{item.name}</h3>
+                    <div className="bg-stone-50 p-2 rounded-lg"><Flame className="w-4 h-4 text-red-500" /></div>
+                  </div>
+                  <p className="text-stone-500 text-sm leading-relaxed mb-8 h-10 line-clamp-2">{item.description}</p>
+                  <div className="flex items-center justify-between">
+                    <span className="text-2xl font-black text-red-600 italic">{formatPrice(item.price)}</span>
+                    <button 
+                      onClick={() => addToCart(item)}
+                      className="bg-stone-900 text-white font-black p-4 rounded-2xl hover:bg-red-600 transition-colors shadow-lg"
+                    >
+                      <ShoppingCart className="w-5 h-5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Levels Showcase */}
+      <section className="py-24 bg-white overflow-x-hidden">
+        <div className="flex space-x-8 animate-infinite-scroll">
+          {[...SPICE_LEVELS, ...SPICE_LEVELS].map((lvl, idx) => (
+            <div key={idx} className="flex-none w-64 bg-stone-50 p-8 rounded-[2rem] border border-stone-100 text-center">
+              <div className={`w-12 h-12 mx-auto mb-4 rounded-full flex items-center justify-center font-black text-white ${lvl.color}`}>
+                {lvl.level}
+              </div>
+              <h4 className="font-black text-stone-900 uppercase text-xs tracking-widest mb-2">{lvl.title}</h4>
+              <p className="text-[10px] text-stone-400 font-bold">{lvl.desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="bg-stone-950 text-white py-20 border-t border-stone-900">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+          <div className="flex justify-center items-center mb-10">
+            <div className="bg-red-600 p-2 rounded-xl">
+              <Utensils className="w-6 h-6 text-white" />
+            </div>
+            <span className="ml-3 text-2xl font-black uppercase tracking-tighter">Seoul <span className="text-red-600">Deli</span></span>
+          </div>
+          <p className="text-stone-500 max-w-lg mx-auto mb-10 font-medium">
+            Mang hương vị Seoul đến tận bàn ăn của bạn. Mì cay chuẩn vị, nguyên liệu tươi sạch, phục vụ tận tâm.
+          </p>
+          <div className="flex justify-center space-x-6 mb-16">
+             <div className="w-12 h-12 rounded-full border border-stone-800 flex items-center justify-center hover:border-red-600 transition-colors cursor-pointer text-stone-400 hover:text-red-600">f</div>
+             <div className="w-12 h-12 rounded-full border border-stone-800 flex items-center justify-center hover:border-red-600 transition-colors cursor-pointer text-stone-400 hover:text-red-600">ig</div>
+             <div className="w-12 h-12 rounded-full border border-stone-800 flex items-center justify-center hover:border-red-600 transition-colors cursor-pointer text-stone-400 hover:text-red-600">tk</div>
+          </div>
+          <div className="text-[10px] font-black uppercase tracking-[0.4em] text-stone-600">
+            © 2026 Seoul Deli Noodles . Experience the Heat
+          </div>
+        </div>
+      </footer>
+
+      {/* CSS for infinite scroll animation */}
+      <style>{`
+        @keyframes infinite-scroll {
+          from { transform: translateX(0); }
+          to { transform: translateX(-100%); }
+        }
+        .animate-infinite-scroll {
+          display: flex;
+          width: max-content;
+          animation: infinite-scroll 40s linear infinite;
+        }
+        .animate-infinite-scroll:hover {
+          animation-play-state: paused;
+        }
+      `}</style>
+    </div>
+  );
+}
